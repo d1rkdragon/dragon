@@ -5,32 +5,37 @@
  */
 
 function initSidebar() {
-  // Calculate relative path based on current file location
+  // Calculate path prefix for links. Prefer an absolute repo root on GitHub Pages,
+  // otherwise fall back to the previous relative calculation (for local file/http usage).
   let baseUrl = '';
-  
+
   try {
     const pathname = window.location.pathname;
     const fullParts = pathname.split('/').filter(p => p);
-    
-    // Find 'Project' folder, then look for 'dragon' after it
-    let dragonIndex = -1;
-    const projectIndex = fullParts.indexOf('Project');
-    
-    if (projectIndex >= 0 && projectIndex + 1 < fullParts.length) {
-      // 'dragon' should be right after 'Project'
-      if (fullParts[projectIndex + 1] === 'dragon') {
-        dragonIndex = projectIndex + 1;
-      }
-    }
-    
-    if (dragonIndex >= 0) {
-      // Calculate depth: number of folders between dragon and the current file
-      // Subtract 1 for the filename itself
-      const depthFromDragon = fullParts.length - dragonIndex - 1;
-      baseUrl = depthFromDragon > 1 ? '../'.repeat(depthFromDragon - 1) : '';
+
+    // If this is served from GitHub Pages (username.github.io), the repo name
+    // is typically the first path segment for project sites. Use that as an
+    // absolute base to avoid relative duplication (Notes/... appearing twice).
+    if (window.location.hostname && window.location.hostname.endsWith('github.io') && fullParts.length > 0) {
+      const repoSegment = fullParts[0];
+      baseUrl = `/${repoSegment}/`;
     } else {
-      // Fallback if dragon isn't found in path
-      baseUrl = '';
+      // Original fallback: try to detect the working tree under a local 'Project/dragon' layout
+      let dragonIndex = -1;
+      const projectIndex = fullParts.indexOf('Project');
+
+      if (projectIndex >= 0 && projectIndex + 1 < fullParts.length) {
+        if (fullParts[projectIndex + 1] === 'dragon') {
+          dragonIndex = projectIndex + 1;
+        }
+      }
+
+      if (dragonIndex >= 0) {
+        const depthFromDragon = fullParts.length - dragonIndex - 1;
+        baseUrl = depthFromDragon > 1 ? '../'.repeat(depthFromDragon - 1) : '';
+      } else {
+        baseUrl = '';
+      }
     }
   } catch (e) {
     console.warn('Could not calculate sidebar paths:', e);
