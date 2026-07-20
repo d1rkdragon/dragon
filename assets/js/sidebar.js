@@ -55,6 +55,7 @@ function initSidebar() {
                       <a href="${baseUrl}Notes/Windows/Kerberos/unconstrained-delegation.html">Unconstrained Delegation</a>
                       <a href="${baseUrl}Notes/Windows/Kerberos/constrained-delegation.html">Constrained Delegation</a>
                       <a href="${baseUrl}Notes/Windows/Kerberos/service-name-substituation.html">Service Name Substitution</a>
+                      <a href="${baseUrl}Notes/Windows/Kerberos/s4u2self-computer-take-over.html">S4U2self Computer Takeover</a>
                     </div>
                   </div>
                 </div>
