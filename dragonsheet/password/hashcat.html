@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hashcat — DragonSheet</title>
+<style>
+  :root {
+    --bg: #f5f5f5;
+    --bg-raised: #ffffff;
+    --ember: #6b6f76;
+    --text: #2b2d31;
+    --text-dim: #9a9da2;
+    --rule: #d9dadc;
+    --accent: #3a3d42;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    display: flex;
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar {
+    width: 220px;
+    min-height: 100vh;
+    background: var(--bg-raised);
+    border-right: 1px solid var(--rule);
+    padding: 1.5rem 1rem;
+    flex-shrink: 0;
+    transition: margin-left 0.25s ease;
+  }
+  .sidebar.hidden { margin-left: -220px; }
+  .sidebar h2 {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin: 0 0 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .sidebar .category { margin-bottom: 1rem; }
+  .sidebar .category-name {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.4rem;
+    cursor: pointer;
+    user-select: none;
+  }
+  .sidebar .category-name:hover { color: var(--text); }
+  .category-tools { overflow: hidden; }
+  .category-tools.hidden { display: none; }
+  .sidebar a {
+    display: block;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.85rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 4px;
+  }
+  .sidebar a:hover, .sidebar a.active { background: var(--bg); }
+
+  .toggle-btn {
+    position: fixed;
+    top: 1rem;
+    left: 1rem;
+    z-index: 10;
+    width: 36px;
+    height: 36px;
+    background: var(--bg-raised);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 1rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .toggle-btn:hover { background: var(--rule); }
+
+  .brand-corner {
+    position: fixed;
+    top: 2rem;
+    right: 3rem;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.8rem;
+    text-decoration: none;
+  }
+  .brand-corner img {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--rule);
+  }
+  .brand-corner span {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .brand-corner span em {
+    font-style: normal;
+    color: var(--ember);
+  }
+
+  /* ---------- Main ---------- */
+  .main {
+    flex: 1;
+    padding: 4rem 2rem 3rem;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  .page-title {
+    font-size: 1.6rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin: 0 0 0.3rem;
+  }
+  .page-subtitle {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-bottom: 2rem;
+  }
+
+  /* ---------- Fields panel ---------- */
+  .fields-panel {
+    background: var(--bg-raised);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 2.5rem;
+  }
+  .fields-panel h2 {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    margin: 0 0 1rem;
+  }
+  .field-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .field label {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+  }
+  .field input {
+    font-family: inherit;
+    font-size: 0.85rem;
+    padding: 0.5rem 0.6rem;
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    color: var(--text);
+  }
+  .field input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  /* ---------- Command index ---------- */
+  .index-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 2.5rem;
+  }
+  .index-list button {
+    font-family: inherit;
+    font-size: 0.75rem;
+    background: var(--bg-raised);
+    border: 1px solid var(--rule);
+    border-radius: 20px;
+    padding: 0.35rem 0.8rem;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .index-list button:hover { background: var(--rule); }
+
+  /* ---------- Command blocks ---------- */
+  .command {
+    background: var(--bg-raised);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+    scroll-margin-top: 2rem;
+    transition: background 0.2s ease;
+  }
+  .command:hover,
+  .command.highlighted {
+    background: #4a4d52;
+  }
+  .command:hover h3,
+  .command.highlighted h3 {
+    color: #f5f5f5;
+  }
+  .command:hover p,
+  .command.highlighted p {
+    color: #cfd1d4;
+  }
+  .command:hover .code-box,
+  .command.highlighted .code-box {
+    background: #33363b;
+    border-color: #5a5d62;
+  }
+  .command:hover .code-box code,
+  .command.highlighted .code-box code {
+    color: #f5f5f5;
+  }
+  .command:hover .copy-btn,
+  .command.highlighted .copy-btn {
+    background: #33363b;
+    border-color: #5a5d62;
+    color: #cfd1d4;
+  }
+  .command h3 {
+    margin: 0 0 0.35rem;
+    font-size: 1rem;
+  }
+  .command p {
+    margin: 0 0 0.9rem;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    line-height: 1.4;
+  }
+  .code-box {
+    position: relative;
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 0.75rem 3rem 0.75rem 1rem;
+  }
+  .code-box code {
+    font-size: 0.85rem;
+    white-space: pre-wrap;
+    word-break: break-all;
+    color: var(--text);
+  }
+  .copy-btn {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    width: 30px;
+    height: 30px;
+    background: var(--bg-raised);
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .copy-btn:hover { background: var(--rule); color: var(--text); }
+  .copy-btn.copied { color: #4a7a4a; border-color: #4a7a4a; }
+</style>
+</head>
+<body>
+
+  <button class="toggle-btn" onclick="toggleSidebar()">☰</button>
+
+  <a href="../index.html" class="brand-corner">
+    <img src="../logo.png" alt="DragonSheet logo">
+    <span>Dragon<em>Sheet</em></span>
+  </a>
+
+  <div class="sidebar hidden" id="sidebar">
+    <h2>Categories</h2>
+    <div class="category">
+      <div class="category-name" onclick="toggleCategory('cat-password-cracking')">Password Cracking</div>
+      <div class="category-tools hidden" id="cat-password-cracking">
+        <a href="hashcat.html" class="active">Hashcat</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <h1 class="page-title">Hashcat</h1>
+    <div class="page-subtitle">Crack is easy now!</div>
+
+    <div class="fields-panel">
+      <h2>Fields</h2>
+      <div class="field-grid">
+        <div class="field">
+          <label for="hashMode">Hash type (-m)</label>
+          <input id="hashMode" type="text" placeholder="e.g. 1000" oninput="updateCommands()">
+        </div>
+        <div class="field">
+          <label for="hashFile">Hash file</label>
+          <input id="hashFile" type="text" placeholder="e.g. hash.txt" oninput="updateCommands()">
+        </div>
+        <div class="field">
+          <label for="wordlist">Wordlist path</label>
+          <input id="wordlist" type="text" placeholder="e.g. rockyou.txt" oninput="updateCommands()">
+        </div>
+        <div class="field">
+          <label for="wordlist2">Second wordlist</label>
+          <input id="wordlist2" type="text" placeholder="for combinator attack" oninput="updateCommands()">
+        </div>
+        <div class="field">
+          <label for="rulesFile">Rules file (-r)</label>
+          <input id="rulesFile" type="text" placeholder="e.g. rules/best64.rule" oninput="updateCommands()">
+        </div>
+        <div class="field">
+          <label for="mask">Mask</label>
+          <input id="mask" type="text" placeholder="e.g. ?u?l?l?l?d?d?d?d" oninput="updateCommands()">
+        </div>
+        <div class="field">
+          <label for="session">Session name</label>
+          <input id="session" type="text" placeholder="e.g. mysession" oninput="updateCommands()">
+        </div>
+      </div>
+    </div>
+
+    <div class="index-list" id="index-list"></div>
+
+    <div id="commands"></div>
+
+  </div>
+
+  <script src="../dragonsheet.js"></script>
+  <script>
+    // Command definitions for this tool page
+    const PAGE_FIELDS = ['hashMode', 'hashFile', 'wordlist', 'wordlist2', 'rulesFile', 'mask', 'session'];
+
+    const PAGE_COMMANDS = [
+      {
+        id: 'dict-attack',
+        name: 'Dictionary Attack',
+        description: 'Tries every word in a wordlist against the hash. The most common first attempt.',
+        template: 'hashcat -m {hashMode} -a 0 {hashFile} {wordlist}'
+      },
+      {
+        id: 'dict-rules',
+        name: 'Dictionary + Rules',
+        description: 'Applies mutation rules (case changes, appended numbers, etc.) to every wordlist entry, greatly expanding coverage.',
+        template: 'hashcat -m {hashMode} -a 0 {hashFile} {wordlist} -r {rulesFile}'
+      },
+      {
+        id: 'combinator',
+        name: 'Combinator Attack',
+        description: 'Concatenates every word from one wordlist with every word from a second wordlist. Good for passwords made of two words.',
+        template: 'hashcat -m {hashMode} -a 1 {hashFile} {wordlist} {wordlist2}'
+      },
+      {
+        id: 'mask-attack',
+        name: 'Brute-Force / Mask Attack',
+        description: 'Generates candidates from a character mask (e.g. uppercase + lowercase + 4 digits). Use when you know the password structure.',
+        template: 'hashcat -m {hashMode} -a 3 {hashFile} {mask}'
+      },
+      {
+        id: 'hybrid-wm',
+        name: 'Hybrid: Wordlist + Mask',
+        description: 'Appends a mask to each wordlist word, e.g. "password" + "?d?d?d?d" for password1234.',
+        template: 'hashcat -m {hashMode} -a 6 {hashFile} {wordlist} {mask}'
+      },
+      {
+        id: 'hybrid-mw',
+        name: 'Hybrid: Mask + Wordlist',
+        description: 'Prepends a mask to each wordlist word, e.g. "?d?d?d?d" + "password" for 1234password.',
+        template: 'hashcat -m {hashMode} -a 7 {hashFile} {mask} {wordlist}'
+      },
+      {
+        id: 'show-cracked',
+        name: 'Show Cracked Passwords',
+        description: 'Compares the hash file against hashcat\'s potfile and prints any already-cracked results.',
+        template: 'hashcat -m {hashMode} --show {hashFile}'
+      },
+      {
+        id: 'restore-session',
+        name: 'Restore Session',
+        description: 'Resumes a previously interrupted session using its saved name.',
+        template: 'hashcat --session {session} --restore'
+      },
+      {
+        id: 'benchmark',
+        name: 'Benchmark',
+        description: 'Tests your hardware\'s cracking speed for the selected hash type (or all types if left blank).',
+        template: 'hashcat -b -m {hashMode}'
+      }
+    ];
+
+    // Build the index list and command blocks from PAGE_COMMANDS
+    function buildPage() {
+      const indexEl = document.getElementById('index-list');
+      const commandsEl = document.getElementById('commands');
+
+      PAGE_COMMANDS.forEach(cmd => {
+        // index button
+        const btn = document.createElement('button');
+        btn.textContent = cmd.name;
+        btn.onclick = () => {
+          scrollToCommand(cmd.id);
+          document.querySelectorAll('.command.highlighted').forEach(el => el.classList.remove('highlighted'));
+          document.getElementById(cmd.id).classList.add('highlighted');
+        };
+        indexEl.appendChild(btn);
+
+        // command block
+        const block = document.createElement('div');
+        block.className = 'command';
+        block.id = cmd.id;
+        block.innerHTML = `
+          <h3>${cmd.name}</h3>
+          <p>${cmd.description}</p>
+          <div class="code-box">
+            <code id="${cmd.id}-text"></code>
+            <button class="copy-btn" data-copy-target="${cmd.id}-text" onclick="copyCommand('${cmd.id}-text')">⧉</button>
+          </div>
+        `;
+        commandsEl.appendChild(block);
+      });
+
+      updateCommands();
+    }
+
+    buildPage();
+  </script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Unconstrained Delegation - Kerberos attack techniques and exploitation methods">
+  <meta name="keywords" content="Kerberos, Unconstrained Delegation, Active Directory, Security">
+  <meta name="theme-color" content="#2b2d31">
+  <meta property="og:title" content="Unconstrained Delegation - Dragon Notes">
+  <meta property="og:description" content="Learn about Kerberos Unconstrained Delegation attacks">
+  <meta property="og:type" content="article">
+  <title>Unconstrained Delegation - Dragon Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../../assets/css/styles.css">
+  <link rel="icon" type="image/png" href="../../../logo.png">
+</head>
+<body class="page-note">
+  <main class="main" role="main">
+    <nav class="topbar" aria-label="Page navigation">
+      <div class="topbar-left">
+        <button class="toggle-btn" aria-label="Toggle sidebar menu" onclick="toggleSidebar()">☰</button>
+      </div>
+
+      <div class="topbar-center">
+        <h1 class="page-title">Unconstrained Delegation</h1>
+      </div>
+
+      <div class="topbar-right">
+        <a class="brand-link" href="../../../index.html" aria-label="Back to home">
+          <div class="logo-mini">
+            <img src="../../../logo.png" alt="Dragon logo" loading="lazy" onerror="this.parentElement.style.display='none';">
+          </div>
+          <div class="brand">Dragon <span>Notes</span></div>
+        </a>
+      </div>
+    </nav>
+
+    <article class="content">
+      <nav class="breadcrumb" aria-label="Breadcrumb navigation">
+        <a href="../../../index.html">Main</a>
+        <span>Notes</span>
+        <span>Windows</span>
+        <span>Kerberos</span>
+        <span>Unconstrained Delegation</span>
+      </nav>
+
+      <section>
+        <h2>Delegation</h2>
+        <p>Delegation is an Active Directory feature that allows a domain administrator to grant users control over a portion of the AD environment.</p>
+      </section>
+
+      <section>
+        <h2>Unconstrained Delegation</h2>
+        <p>It's enabled by setting a flag called <strong>TRUSTED_FOR_DELEGATION</strong> on the <strong>userAccountControl</strong> attribute of the computer object.</p>
+      </section>
+
+      <section>
+        <h2>Enumeration</h2>
+        <p>Find every computer account in AD that has the unconstrained delegation flag enabled, and show only their sAMAccountName (the computer name):</p>
+        <div class="command" role="region" aria-label="Command example">
+          <pre id="cmd-enum">ldapsearch (&(samAccountType=805306369)(userAccountControl:1.2.840.113556.1.4.803:=524288)) --attributes samaccountname</pre>
+          <button class="copy-btn" data-copy-target="cmd-enum" onclick="copyCommand('cmd-enum')" aria-label="Copy command">⧉</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>How It Works</h2>
+        <p>When a client requests a service ticket for an SPN running under the context of this computer account, the domain controller sets a flag in the TGS-REP called <strong>ok-as-delegate</strong>. This tells the requesting client that the server specified in the ticket is trusted for delegation, so when it sends the AP-REQ to the service, it includes both the service ticket and a copy of the user's TGT. The computer running the service can then cache the user's TGT in memory and use it to request service tickets on their behalf in the future.</p>
+      </section>
+
+      <section>
+        <h2>Exploitation</h2>
+        <p>If an adversary can compromise a computer configured for unconstrained delegation, they can extract these TGTs from memory and use them to request service tickets on behalf of those users to any other service in the entire domain.</p>
+
+        <p>Rubeus has a <strong>monitor</strong> command that periodically captures and displays TGTs as users authenticate to a service:</p>
+        <div class="command" role="region" aria-label="Command example">
+          <pre id="cmd-rubeus">execute-assembly C:\Tools\Rubeus\Rubeus\bin\Release\Rubeus.exe monitor /nowrap</pre>
+          <button class="copy-btn" data-copy-target="cmd-rubeus" onclick="copyCommand('cmd-rubeus')" aria-label="Copy command">⧉</button>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <script src="../../../assets/js/utils.js" defer></script>
+  <script src="../../../assets/js/sidebar.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Service Name Substitution - Kerberos attack techniques and exploitation methods">
+  <meta name="keywords" content="Kerberos, Service Name Substitution, Active Directory, Security">
+  <meta name="theme-color" content="#2b2d31">
+  <meta property="og:title" content="Service Name Substitution - Dragon Notes">
+  <meta property="og:description" content="Learn about Kerberos Service Name Substitution attacks">
+  <meta property="og:type" content="article">
+  <title>Service Name Substitution - Dragon Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../../assets/css/styles.css">
+  <link rel="icon" type="image/png" href="../../../logo.png">
+</head>
+<body class="page-note">
+  <main class="main" role="main">
+    <nav class="topbar" aria-label="Page navigation">
+      <div class="topbar-left">
+        <button class="toggle-btn" aria-label="Toggle sidebar menu" onclick="toggleSidebar()">☰</button>
+      </div>
+
+      <div class="topbar-center">
+        <h1 class="page-title">Service Name Substitution</h1>
+      </div>
+
+      <div class="topbar-right">
+        <a class="brand-link" href="../../../index.html" aria-label="Back to home">
+          <div class="logo-mini">
+            <img src="../../../logo.png" alt="Dragon logo" loading="lazy" onerror="this.parentElement.style.display='none';">
+          </div>
+          <div class="brand">Dragon <span>Notes</span></div>
+        </a>
+      </div>
+    </nav>
+
+    <article class="content">
+      <nav class="breadcrumb" aria-label="Breadcrumb navigation">
+        <a href="../../../index.html">Main</a>
+        <span>Notes</span>
+        <span>Windows</span>
+        <span>Kerberos</span>
+        <span>Service Name Substitution</span>
+      </nav>
+
+      <section>
+        <h2>Delegation</h2>
+        <p>Delegation is an Active Directory feature that allows a domain administrator to grant users control over a portion of the AD environment.</p>
+      </section>
+
+      <section>
+        <h2>Service Name Substitution</h2>
+        <p>Service Name Substitution is a technique that allows an adversary to "swap" a service ticket for one service, to another service.</p>
+      </section>
+
+      <section>
+        <h2>Exploitation</h2>
+        <p>If an adversary obtains a service ticket for say, <strong>HTTP/PC1</strong>, they can overwrite this field with another SPN, such as <strong>CIFS/PC1</strong>. The ticket is still valid because the sname field is also not included in the ticket's checksum calculation.</p>
+
+        <p>This is made possible in Rubeus via the <strong>/altservice</strong> parameter.</p>
+        <div class="command" role="region" aria-label="Command example">
+          <pre id="cmd-altservice">execute-assembly C:\Tools\Rubeus\Rubeus\bin\Release\Rubeus.exe s4u /user:lon-ws-1$ /msdsspn:time/lon-dc-1 /altservice:cifs /ticket:doIFn[...snip...]5DT00= /impersonateuser:Administrator /nowrap</pre>
+          <button class="copy-btn" data-copy-target="cmd-altservice" onclick="copyCommand('cmd-altservice')" aria-label="Copy command">⧉</button>
+        </div>
+
+        <p>Where:</p>
+        <ul style="padding-left: 40px;">
+          <li><strong>/user</strong> is the principal (e.g. computer) configured for the delegation.</li>
+          <li><strong>/msdsspn</strong> is the service that the principal is allowed to delegate to.</li>
+          <li><strong>/altservice</strong> is the service to substitute into the final ticket.</li>
+          <li><strong>/ticket</strong> is the TGT for the principal.</li>
+          <li><strong>/impersonateuser</strong> is the user we want to impersonate.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2 style="padding-top: 50px;">Important Note</h2>
+        <p>This only works if the substituted SPN is running as the same account as the original service; i.e. you cannot swap <strong>HTTP/PC1</strong> for something like <strong>CIFS/PC2</strong>.</p>
+      </section>
+
+      <section>
+        <h2>How It Works</h2>
+        <p>This technique works because when both services are running under the context of the same account, the session keys within the tickets are encrypted using the same key. The substituted service will therefore have no problem decrypting the ticket, even though the KDC didn't explicitly return a TGS-REP for that SPN.</p>
+      </section>
+    </article>
+  </main>
+
+  <script src="../../../assets/js/utils.js" defer></script>
+  <script src="../../../assets/js/sidebar.js" defer></script>
+</body>
+</html>

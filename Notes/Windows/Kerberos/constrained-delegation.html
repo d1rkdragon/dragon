@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Constrained Delegation - Kerberos attack techniques and exploitation methods">
+  <meta name="keywords" content="Kerberos, Constrained Delegation, Active Directory, Security">
+  <meta name="theme-color" content="#2b2d31">
+  <meta property="og:title" content="Constrained Delegation - Dragon Notes">
+  <meta property="og:description" content="Learn about Kerberos Constrained Delegation attacks">
+  <meta property="og:type" content="article">
+  <title>Constrained Delegation - Dragon Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../../assets/css/styles.css">
+  <link rel="icon" type="image/png" href="../../../logo.png">
+</head>
+<body class="page-note">
+  <main class="main" role="main">
+    <nav class="topbar" aria-label="Page navigation">
+      <div class="topbar-left">
+        <button class="toggle-btn" aria-label="Toggle sidebar menu" onclick="toggleSidebar()">☰</button>
+      </div>
+
+      <div class="topbar-center">
+        <h1 class="page-title">Constrained Delegation</h1>
+      </div>
+
+      <div class="topbar-right">
+        <a class="brand-link" href="../../../index.html" aria-label="Back to home">
+          <div class="logo-mini">
+            <img src="../../../logo.png" alt="Dragon logo" loading="lazy" onerror="this.parentElement.style.display='none';">
+          </div>
+          <div class="brand">Dragon <span>Notes</span></div>
+        </a>
+      </div>
+    </nav>
+
+    <article class="content">
+      <nav class="breadcrumb" aria-label="Breadcrumb navigation">
+        <a href="../../../index.html">Main</a>
+        <span>Notes</span>
+        <span>Windows</span>
+        <span>Kerberos</span>
+        <span>Constrained Delegation</span>
+      </nav>
+
+      <section>
+        <h2>Delegation</h2>
+        <p>Delegation is an Active Directory feature that allows a domain administrator to grant users control over a portion of the AD environment.</p>
+      </section>
+
+      <section>
+        <h2>Constrained Delegation</h2>
+        <p>Constrained delegation is configured via the <strong>msDS-AllowedToDelegateTo</strong> attribute of the computer object. The main difference from unconstrained delegation is that instead of being able to request service tickets for any service in the domain, it is limited to the SPNs specified in the configuration. It also does not rely on the service needing the TGT of a user to work.</p>
+      </section>
+
+      <section>
+        <h2>Enumeration</h2>
+        <p>Find every computer account in AD that is configured for constrained delegation, and show its sAMAccountName along with the SPNs it's allowed to delegate to:</p>
+        <div class="command" role="region" aria-label="Command example">
+          <pre id="cmd-enum">ldapsearch (&(samAccountType=805306369)(msDS-AllowedToDelegateTo=*)) --attributes samAccountName,msDS-AllowedToDelegateTo</pre>
+          <button class="copy-btn" data-copy-target="cmd-enum" onclick="copyCommand('cmd-enum')" aria-label="Copy command">⧉</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Constrained Delegation Protocol (S4U)</h2>
+        <p><strong>S4U</strong> is a Kerberos feature that allows a service to act on behalf of a user without needing the user's password. It's made up of two sub-protocols:</p>
+        <p><strong>S4U2Self</strong> allows a service to obtain a service ticket to itself on behalf of a user, even if the user didn't authenticate to it.</p>
+        <p><strong>S4U2Proxy</strong> allows a service to use that delegated ticket to request a service ticket to another service on behalf of the user.</p>
+
+        <h3>Simple Understanding</h3>
+        <p><strong>S4U2Self</strong><br>
+        The web server says to the Domain Controller (DC): "I want a service ticket for user Alice." The DC checks whether the web server is allowed to do this. If it is, the DC issues a service ticket (ST) for Alice → Web Server.</p>
+
+        <p><strong>S4U2Proxy</strong><br>
+        The web server then says: "Here is Alice's service ticket to me (proof that I'm acting for Alice). Now give me a service ticket for Alice to the File Server." The DC verifies the service ticket is valid, and that the web server is trusted for delegation to that service. If everything is allowed, the DC issues a new service ticket for Alice → File Server.</p>
+
+        <p><strong>One-line summary</strong><br>
+        S4U2Self: "Give me a ticket for this user to myself."<br>
+        S4U2Proxy: "Here's that ticket as proof. Now give me a ticket to another service on the user's behalf."</p>
+      </section>
+
+      <section>
+        <h2>Protocol Transition</h2>
+        <p><strong>Protocol Transition</strong> is a feature related to Constrained Delegation that allows a service to take a user's identity even when the user did not authenticate using Kerberos.</p>
+        <p><em>Easy memory:</em> Convert non-Kerberos authentication into Kerberos identity.</p>
+
+        <p>Enumeration:</p>
+        <div class="command" role="region" aria-label="Command example">
+          <pre id="cmd-ptenum">ldapsearch (&(samAccountType=805306369)(samaccountname=lon-ws-1$)) --attributes userAccountControl</pre>
+          <button class="copy-btn" data-copy-target="cmd-ptenum" onclick="copyCommand('cmd-ptenum')" aria-label="Copy command">⧉</button>
+        </div>
+        <p>The decimal value for <strong>TRUSTED_TO_AUTH_FOR_DELEGATION</strong> is <code>16777216</code>, so we would do <code>[System.Convert]::ToBoolean(16781312 -band 16777216)</code> in PowerShell, which returns <code>True</code>. If a flag is not set, it would obviously return <code>False</code>.</p>
+
+        <h3>Without Protocol Transition</h3>
+        <p>User authenticates to Web Server and Web Server does not have a Kerberos ticket for that user; the user already has Kerberos authentication. The DC performs S4U2Proxy and gives the Web Server a service ticket for that user.</p>
+        <div class="command" role="region" aria-label="Flow example" style="text-align: center;">
+          <pre>User
+ ↓
+Kerberos authentication
+ ↓
+Web Server receives user's Kerberos ticket
+ ↓
+S4U2Proxy (if delegation is configured)
+ ↓
+Backend Service</pre>
+        </div>
+
+        <h4>Exploitation</h4>
+        <p>The adversary obtains a service ticket that a user has requested to gain access to the front-end service. This means that they cannot freely impersonate any user, but are limited to the user for whom service tickets are available. These service tickets can be used directly with S4U2Proxy, to obtain valid service tickets to the target service, as these users.</p>
+        <p>The procedure for this is to use the <strong>/tgs</strong> parameter in Rubeus.</p>
+        <div class="command" role="region" aria-label="Command example">
+          <pre id="cmd-rubeus-tgs">execute-assembly C:\Tools\Rubeus\Rubeus\bin\Release\Rubeus.exe s4u /user:lon-ws-1$ /msdsspn:cifs/lon-fs-1 /ticket:doIFn[...snip...]5DT00= /tgs:doIFp[...snip...]dzLTE= /nowrap</pre>
+          <button class="copy-btn" data-copy-target="cmd-rubeus-tgs" onclick="copyCommand('cmd-rubeus-tgs')" aria-label="Copy command">⧉</button>
+        </div>
+        <p>Where:</p>
+        <ul>
+          <li><strong>/user</strong> is the principal (e.g. computer) configured for the delegation.</li>
+          <li><strong>/msdsspn</strong> is the service that the principal is allowed to delegate to.</li>
+          <li><strong>/ticket</strong> is the TGT for the principal.</li>
+          <li><strong>/tgs</strong> is a captured front-end service ticket for a user.</li>
+        </ul>
+        <br>
+        <h3>With Protocol Transition</h3>
+        <br>
+        <p>The Web Server says to the DC: "This user authenticated to me using another protocol. I don't have their Kerberos ticket. Can you create a Kerberos ticket for this user so I can delegate?" The DC performs S4U2Self and gives the Web Server a service ticket representing that user, then uses this ticket to perform S4U2Proxy to get a service ticket for that user. You use S4U2Self + S4U2Proxy.</p>
+
+        <p><strong>Flow:</strong></p>
+        <p><strong>S4U2Self</strong><br>
+        Web Server asks DC: "Create a service ticket for this user to me."</p>
+        <p><strong>S4U2Proxy</strong><br>
+        Web Server presents that ticket: "Now give me a ticket to the backend service as this user."</p>
+
+        <div class="command" role="region" aria-label="Flow example" style="text-align: center;">
+          <pre>User
+ |
+ | (NTLM / Web Login)
+ ↓
+Web Server
+ |
+ | S4U2Self (Protocol Transition)
+ ↓
+DC gives Alice's Kerberos ticket
+ |
+ | S4U2Proxy
+ ↓
+Backend Service</pre>
+        </div>
+
+        <h4>Exploitation</h4>
+        <p>When protocol transition is enabled, the adversary can obtain a TGT for the computer account and use it to perform an S4U2Self request. They have complete freedom in what username they put in the TGS-REQ, so can impersonate any user in the domain. The service ticket that's returned is forwardable, so can be used to perform an S4U2Proxy request. This will grant them a valid service ticket to the target service, as the intended user.</p>
+        <p>Rubeus is able to perform both the S4U2Self and S4U2Proxy steps in one <strong>s4u</strong> command.</p>
+        <div class="command" role="region" aria-label="Command example">
+          <pre id="cmd-rubeus-impersonate">execute-assembly C:\Tools\Rubeus\Rubeus\bin\Release\Rubeus.exe s4u /user:lon-ws-1$ /msdsspn:cifs/lon-fs-1 /ticket:doIFn[...snip...]5DT00= /impersonateuser:Administrator /nowrap</pre>
+          <button class="copy-btn" data-copy-target="cmd-rubeus-impersonate" onclick="copyCommand('cmd-rubeus-impersonate')" aria-label="Copy command">⧉</button>
+        </div>
+        <p>Where:</p>
+        <ul>
+          <li><strong>/user</strong> is the principal (e.g. computer) configured for the delegation.</li>
+          <li><strong>/msdsspn</strong> is the service that the principal is allowed to delegate to.</li>
+          <li><strong>/ticket</strong> is the TGT for the principal.</li>
+          <li><strong>/impersonateuser</strong> is the user we want to impersonate.</li>
+        </ul>
+      </section>
+    </article>
+  </main>
+
+  <script src="../../../assets/js/utils.js" defer></script>
+  <script src="../../../assets/js/sidebar.js" defer></script>
+</body>
+</html>
